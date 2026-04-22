@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>槓桿複利模型</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+<script crossorigin src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+<script crossorigin src="https://unpkg.com/@babel/standalone@7.24.0/babel.min.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #3b82f6;
+    --accent2: #10b981;
+    --accent3: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --danger: #ef4444;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; }
+
+  .app {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 3rem;
+    padding-top: 1rem;
+  }
+
+  .header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #e2e8f0 0%, #3b82f6 50%, #10b981 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+  }
+
+  .header p {
+    color: var(--muted);
+    font-size: 0.95rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 300;
+  }
+
+  .live-rate {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: #10b981;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 100px;
+    margin-top: 0.75rem;
+  }
+
+  .live-dot {
+    width: 6px; height: 6px;
+    background: #10b981;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 700px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+  }
+
+  .card-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.25rem;
+    font-style: italic;
+  }
+
+  .param-row {
+    margin-bottom: 1.1rem;
+  }
+
+  .param-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.4rem;
+  }
+
+  .param-name {
+    font-size: 0.85rem;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .param-hint {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .param-control {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+    transition: box-shadow 0.15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 0 5px rgba(59,130,246,0.3);
+  }
+
+  .param-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+    min-width: 80px;
+    text-align: right;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 700px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .metric-card.blue::before { background: var(--accent); }
+  .metric-card.green::before { background: var(--accent2); }
+  .metric-card.amber::before { background: var(--accent3); }
+  .metric-card.red::before { background: var(--danger); }
+
+  .metric-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.5rem;
+  }
+
+  .metric-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 500;
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+
+  .metric-card.blue .metric-value { color: var(--accent); }
+  .metric-card.green .metric-value { color: var(--accent2); }
+  .metric-card.amber .metric-value { color: var(--accent3); }
+  .metric-card.red .metric-value { color: var(--danger); }
+
+  .metric-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .chart-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.5rem;
+    font-style: italic;
+  }
+
+  .custom-tooltip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+  }
+
+  .tt-year {
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .disclaimer {
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.2);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .disclaimer strong { color: var(--accent3); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback } = React;
+const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+const fmt = (n, digits = 0) =>
+  n >= 1e6
+    ? `${(n / 1e6).toFixed(2)}M`
+    : n >= 1e3
+    ? `${(n / 1e3).toFixed(1)}K`
+    : n.toFixed(digits);
+
+const fmtUSD = (n) => `$${fmt(n)}`;
+const fmtTWD = (n) => `NT$${fmt(n)}`;
+
+function Slider({ label, value, min, max, step, onChange, format, unit, hint }) {
+  return (
+    <div className="param-row">
+      <div className="param-label">
+        <span className="param-name">{label}</span>
+        {hint && <span className="param-hint">{hint}</span>}
+      </div>
+      <div className="param-control">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(parseFloat(e.target.value))}
+        />
+        <span className="param-value">
+          {format ? format(value) : `${value}${unit || ""}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const CustomTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="custom-tooltip">
+        <p className="tt-year">Year {label}</p>
+        {payload.map((p) => (
+          <p key={p.name} style={{ color: p.color }}>
+            {p.name}: {fmtUSD(p.value)}
+          </p>
+        ))}
+      </div>
+    );
+  }
+  return null;
+};
+
+function App() {
+  const [loanTWD, setLoanTWD] = useState(2000000);
+  const [exchangeRate, setExchangeRate] = useState(32);
+  const [liveRate, setLiveRate] = useState(null);
+  const [loanInterestRate, setLoanInterestRate] = useState(2.5);
+  const [loanYears, setLoanYears] = useState(20);
+  const [annualReturn, setAnnualReturn] = useState(8);
+  const [dividendYield, setDividendYield] = useState(1.8);
+  const [dividendWithholdingTax, setDividendWithholdingTax] = useState(30);
+  const [investYears, setInvestYears] = useState(30);
+  const [capitalGainsTax, setCapitalGainsTax] = useState(0);
+  const [expenseRatio, setExpenseRatio] = useState(0.1);
+
+  useEffect(() => {
+    fetch("https://api.frankfurter.app/latest?from=USD&to=TWD")
+      .then((r) => r.json())
+      .then((d) => {
+        const rate = d.rates && d.rates.TWD;
+        if (rate) {
+          setLiveRate(rate);
+          setExchangeRate(parseFloat(rate.toFixed(2)));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const compute = useCallback(() => {
+    const loanUSD = loanTWD / exchangeRate;
+    const monthlyRate = loanInterestRate / 100 / 12;
+    const totalMonths = loanYears * 12;
+
+    const monthlyRepaymentTWD =
+      monthlyRate === 0
+        ? loanTWD / totalMonths
+        : (loanTWD * monthlyRate * Math.pow(1 + monthlyRate, totalMonths)) /
+          (Math.pow(1 + monthlyRate, totalMonths) - 1);
+
+    const monthlyRepaymentUSD = monthlyRepaymentTWD / exchangeRate;
+    const totalRepaidTWD = monthlyRepaymentTWD * totalMonths;
+    const totalInterestTWD = totalRepaidTWD - loanTWD;
+
+    const grossReturn = annualReturn / 100;
+    const feeAdjusted = grossReturn - expenseRatio / 100;
+    const capitalGainRate = feeAdjusted - dividendYield / 100;
+    const afterTaxDividendRate = (dividendYield / 100) * (1 - dividendWithholdingTax / 100);
+    const effectiveAnnualReturn = capitalGainRate + afterTaxDividendRate;
+    const monthlyRate_inv = effectiveAnnualReturn / 12;
+
+    const dcaMonthlyUSD = monthlyRepaymentUSD;
+
+    const leverageData = [];
+    let leveragePortfolio = loanUSD;
+    for (let y = 1; y <= investYears; y++) {
+      for (let m = 0; m < 12; m++) {
+        leveragePortfolio *= 1 + monthlyRate_inv;
+      }
+      leverageData.push({ year: y, value: leveragePortfolio });
+    }
+
+    const dcaEqualData = [];
+    let dcaEqualPortfolio = 0;
+    for (let y = 1; y <= investYears; y++) {
+      for (let m = 0; m < 12; m++) {
+        if (y <= loanYears) {
+          dcaEqualPortfolio += dcaMonthlyUSD;
+        }
+        dcaEqualPortfolio *= 1 + monthlyRate_inv;
+      }
+      dcaEqualData.push({ year: y, value: dcaEqualPortfolio });
+    }
+
+    const chartData = leverageData.map((d, i) => ({
+      year: d.year,
+      "槓桿一次性": Math.round(d.value),
+      "等額DCA": Math.round(dcaEqualData[i].value),
+    }));
+
+    const finalLeverage = (leverageData[investYears - 1] && leverageData[investYears - 1].value) || 0;
+    const finalDcaEqual = (dcaEqualData[investYears - 1] && dcaEqualData[investYears - 1].value) || 0;
+    const netGain = finalLeverage - (loanTWD / exchangeRate) - (totalInterestTWD / exchangeRate);
+    const totalCostUSD = (loanTWD + totalInterestTWD) / exchangeRate;
+    const totalROI = totalCostUSD > 0 ? ((finalLeverage / totalCostUSD - 1) * 100) : 0;
+    const realAnnualROI = totalCostUSD > 0 && investYears > 0
+      ? (Math.pow(finalLeverage / totalCostUSD, 1 / investYears) - 1) * 100
+      : 0;
+    const dcaTotalCostUSD = dcaMonthlyUSD * Math.min(loanYears, investYears) * 12;
+    const dcaAnnualROI = dcaTotalCostUSD > 0 && investYears > 0
+      ? (Math.pow(finalDcaEqual / dcaTotalCostUSD, 1 / investYears) - 1) * 100
+      : 0;
+    const netFundReturn = effectiveAnnualReturn * 100;
+    const leverageAdvantage = finalLeverage - finalDcaEqual;
+
+    return {
+      chartData,
+      loanUSD,
+      monthlyRepaymentTWD,
+      totalInterestTWD,
+      finalLeverage,
+      finalDcaEqual,
+      netGain,
+      totalROI,
+      realAnnualROI,
+      dcaAnnualROI,
+      netFundReturn,
+      leverageAdvantage,
+    };
+  }, [loanTWD, exchangeRate, loanInterestRate, loanYears, annualReturn, dividendYield, dividendWithholdingTax, investYears, capitalGainsTax, expenseRatio]);
+
+  const result = compute();
+
+  return (
+    <div className="app">
+      <div className="header">
+        <h1>槓桿複利模型</h1>
+        <p>台幣借款 · 美元全球基金 · 長期持有</p>
+        {liveRate && (
+          <div style={{ display: "flex", justifyContent: "center", marginTop: "0.5rem" }}>
+            <span className="live-rate">
+              <span className="live-dot" />
+              即時匯率 1 USD = {liveRate.toFixed(2)} TWD
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="metrics-grid">
+        <div className="metric-card blue">
+          <div className="metric-label">初始投入金額</div>
+          <div className="metric-value">{fmtUSD(result.loanUSD)}</div>
+          <div className="metric-sub">{fmtTWD(loanTWD)} 換匯</div>
+        </div>
+        <div className="metric-card green">
+          <div className="metric-label">{investYears}年後資產（槓桿）</div>
+          <div className="metric-value">{fmtUSD(result.finalLeverage)}</div>
+          <div className="metric-sub">等額DCA: {fmtUSD(result.finalDcaEqual)}</div>
+        </div>
+        <div className="metric-card amber">
+          <div className="metric-label">槓桿優勢</div>
+          <div className="metric-value">{fmtUSD(result.leverageAdvantage)}</div>
+          <div className="metric-sub">相對等額DCA多出</div>
+        </div>
+        <div className="metric-card green">
+          <div className="metric-label">槓桿年化 vs DCA年化</div>
+          <div className="metric-value">{result.realAnnualROI.toFixed(2)}%</div>
+          <div className="metric-sub">DCA: {result.dcaAnnualROI.toFixed(2)}% · 基金淨: {result.netFundReturn.toFixed(2)}%</div>
+        </div>
+        <div className="metric-card red">
+          <div className="metric-label">月還款（台幣）</div>
+          <div className="metric-value">{fmtTWD(result.monthlyRepaymentTWD)}</div>
+          <div className="metric-sub">總利息 {fmtTWD(result.totalInterestTWD)}</div>
+        </div>
+        <div className="metric-card blue">
+          <div className="metric-label">淨收益</div>
+          <div className="metric-value">{fmtUSD(result.netGain)}</div>
+          <div className="metric-sub">扣除貸款本金+利息</div>
+        </div>
+      </div>
+
+      <div className="chart-card">
+        <div className="chart-title">財富曲線對比（美元）</div>
+        <div style={{ fontSize: "0.75rem", color: "var(--muted)", marginBottom: "1rem", lineHeight: 1.6 }}>
+          <strong style={{ color: "#3b82f6" }}>槓桿一次性</strong>：借款全押 ·
+          <strong style={{ color: "#10b981" }}> 等額DCA</strong>：每月投入=月還款金額（公平對比）
+        </div>
+        <ResponsiveContainer width="100%" height={520}>
+          <LineChart data={result.chartData} margin={{ top: 10, right: 15, left: 15, bottom: 10 }}>
+            <CartesianGrid strokeDasharray="2 4" stroke="#1f2d45" vertical={false} />
+            <XAxis
+              dataKey="year"
+              stroke="#64748b"
+              fontSize={11}
+              tick={{ fontFamily: "DM Mono", fill: "#64748b" }}
+              tickLine={false}
+              axisLine={{ stroke: "#1f2d45" }}
+              label={{ value: "年", position: "insideBottomRight", offset: -5, fill: "#64748b", fontSize: 11 }}
+            />
+            <YAxis
+              stroke="#64748b"
+              fontSize={11}
+              tick={{ fontFamily: "DM Mono", fill: "#64748b" }}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(v) => fmtUSD(v)}
+            />
+            <Tooltip content={<CustomTooltip />} cursor={{ stroke: "#64748b", strokeDasharray: "3 3" }} />
+            <Legend
+              wrapperStyle={{ fontFamily: "DM Sans", fontSize: "0.9rem", paddingTop: "1.5rem" }}
+              iconType="plainline"
+            />
+            <Line
+              type="monotone"
+              dataKey="槓桿一次性"
+              stroke="#3b82f6"
+              strokeWidth={3.5}
+              dot={false}
+              activeDot={{ r: 7, fill: "#3b82f6", stroke: "#fff", strokeWidth: 2 }}
+            />
+            <Line
+              type="monotone"
+              dataKey="等額DCA"
+              stroke="#10b981"
+              strokeWidth={3}
+              dot={false}
+              activeDot={{ r: 7, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-title">貸款參數</div>
+          <Slider label="借款金額（台幣）" value={loanTWD} min={500000} max={10000000} step={100000} onChange={setLoanTWD} format={(v) => fmtTWD(v)} hint="影響初始投入本金" />
+          <Slider label="換匯匯率（TWD/USD）" value={exchangeRate} min={28} max={38} step={0.1} onChange={setExchangeRate} format={(v) => `1 USD = ${v} TWD`} hint={liveRate ? `即時: ${liveRate.toFixed(2)}` : "手動設定"} />
+          <Slider label="貸款年利率" value={loanInterestRate} min={1} max={8} step={0.1} onChange={setLoanInterestRate} unit="%" hint="台灣信貸約 2-4%" />
+          <Slider label="貸款年限" value={loanYears} min={5} max={30} step={1} onChange={setLoanYears} unit=" 年" />
+        </div>
+
+        <div className="card">
+          <div className="card-title">投資參數</div>
+          <Slider label="基金預期年化報酬率" value={annualReturn} min={3} max={15} step={0.5} onChange={setAnnualReturn} unit="%" hint="全球指數歷史約 7-10%（毛報酬）" />
+          <Slider label="基金管理費（TER）" value={expenseRatio} min={0} max={2} step={0.05} onChange={setExpenseRatio} unit="%" hint="VT約0.07%，主動基金1-2%" />
+          <Slider label="股息殖利率" value={dividendYield} min={0} max={5} step={0.1} onChange={setDividendYield} unit="%" hint="VT 約 1.8%" />
+          <Slider label="股息預扣稅率（美國）" value={dividendWithholdingTax} min={0} max={30} step={1} onChange={setDividendWithholdingTax} unit="%" hint="台灣居民 30%" />
+          <Slider label="投資年限" value={investYears} min={5} max={40} step={1} onChange={setInvestYears} unit=" 年" />
+        </div>
+
+        <div className="card">
+          <div className="card-title">稅務參數</div>
+          <Slider label="資本利得稅率（賣出時）" value={capitalGainsTax} min={0} max={40} step={1} onChange={setCapitalGainsTax} unit="%" hint="台灣目前為0，美國約15-20%" />
+          <div style={{ marginTop: "1rem", padding: "0.75rem", background: "rgba(59,130,246,0.08)", borderRadius: "8px", fontSize: "0.78rem", color: "var(--muted)", lineHeight: 1.6 }}>
+            <strong style={{ color: "var(--accent)" }}>註：</strong>
+            本模型假設持有期間不賣出，稅務僅計算股息預扣稅。實際稅務情況請諮詢專業會計師。
+          </div>
+        </div>
+      </div>
+
+      <div className="disclaimer">
+        <strong>⚠️ 免責聲明：</strong>
+        本工具僅供學習與模型建構參考，不構成任何投資建議。槓桿投資存在本金虧損風險，實際報酬率無法保證。台灣海外所得稅、美國預扣稅及匯率風險請諮詢專業顧問。
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
